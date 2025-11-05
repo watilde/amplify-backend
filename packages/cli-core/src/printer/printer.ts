@@ -181,9 +181,24 @@ export class Printer {
     if (!this.ttyEnabled) {
       return;
     }
-    const lines = process.stdout.rows;
-    this.stdout.write('\n'.repeat(process.stdout.rows));
-    process.stdout.moveCursor(0, -lines);
+    const stdout = this.stdout as Partial<WriteStream>;
+    const processStdout = process.stdout as Partial<WriteStream>;
+    const rows =
+      typeof stdout.rows === 'number'
+        ? stdout.rows
+        : typeof processStdout.rows === 'number'
+          ? processStdout.rows
+          : 0;
+    this.stdout.write('\n'.repeat(rows));
+    if (rows > 0) {
+      const moveCursor =
+        typeof stdout.moveCursor === 'function'
+          ? stdout.moveCursor.bind(stdout)
+          : typeof processStdout.moveCursor === 'function'
+            ? processStdout.moveCursor.bind(processStdout)
+            : undefined;
+      moveCursor?.(0, -rows);
+    }
   };
 
   private printWhileSpinnerRunning = (message: string) => {

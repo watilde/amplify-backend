@@ -13,6 +13,8 @@ void describe('Printer', () => {
     write: mockedTTYWrite,
     isTTY: true,
     clearLine: mock.fn(),
+    moveCursor: mock.fn(),
+    rows: 10,
   } as unknown as tty.WriteStream;
 
   before(() => {
@@ -300,5 +302,37 @@ void describe('Printer', () => {
     });
     // second log should have prefix as well
     assert.match(logMessages[1], /this is some prefix text/);
+  });
+
+  void it('clearConsole writes to configured tty stream instead of process stdout', () => {
+    const writeMock = mock.fn();
+    const moveCursorMock = mock.fn();
+    const localTtyStream: tty.WriteStream = {
+      cursorTo: mock.fn(),
+      _write: mock.fn(),
+      write: writeMock,
+      isTTY: true,
+      clearLine: mock.fn(),
+      moveCursor: moveCursorMock,
+      rows: 5,
+    } as unknown as tty.WriteStream;
+
+    new Printer(
+      LogLevel.INFO,
+      localTtyStream,
+      process.stderr,
+      50,
+      true,
+    ).clearConsole();
+
+    assert.strictEqual(writeMock.mock.callCount(), 1);
+    assert.strictEqual(writeMock.mock.calls[0].arguments[0], '\n'.repeat(5));
+    assert.strictEqual(moveCursorMock.mock.callCount(), 1);
+    assert.deepStrictEqual(moveCursorMock.mock.calls[0].arguments, [0, -5]);
+    assert.strictEqual(
+      mockedWrite.mock.callCount(),
+      0,
+      'process stdout should not be used when custom tty stream provided',
+    );
   });
 });
